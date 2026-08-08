@@ -1,0 +1,4 @@
+# GitHub always exposes Source code (zip|tar.gz) on Releases.
+# export-ignore makes those archives empty — app source is never here.
+* export-ignore
+.gitattributes export-ignore

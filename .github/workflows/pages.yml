@@ -58,6 +58,10 @@ jobs:
               release.assets.map((a) => [a.name, a.browser_download_url]),
             );
             // Note: /win/i also matches "darwin" — use win32/win64/windows only.
+            const windowsSetup = pick(
+              names,
+              (f) => /setup\.exe$/i.test(f),
+            );
             const windowsZip = pick(
               names,
               (f) => /\.zip$/i.test(f),
@@ -73,6 +77,7 @@ jobs:
             const asset = (name) =>
               name ? { name, url: byName[name] } : null;
             const assets = {};
+            if (windowsSetup) assets.windowsSetup = asset(windowsSetup);
             if (windowsZip) assets.windowsZip = asset(windowsZip);
             if (macZip) assets.macZip = asset(macZip);
             if (linuxDeb) assets.linuxDeb = asset(linuxDeb);
