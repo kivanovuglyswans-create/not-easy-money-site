@@ -1,0 +1,110 @@
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  release:
+    types: [published, edited]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare site + latest.json from this repo's Releases
+        env:
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p public/downloads
+          cp -R website/. public/
+          node <<'NODE'
+          const { execFileSync } = require('child_process');
+          const fs = require('fs');
+          const repo = process.env.REPO;
+          let release = null;
+          try {
+            const raw = execFileSync(
+              'gh',
+              ['api', `repos/${repo}/releases/latest`],
+              { encoding: 'utf8' },
+            );
+            release = JSON.parse(raw);
+          } catch (err) {
+            console.warn('No latest release yet:', err.message);
+          }
+
+          const pick = (files, ...preds) =>
+            files.find((f) => preds.every((p) => p(f))) || null;
+
+          let payload;
+          if (release && Array.isArray(release.assets)) {
+            const names = release.assets.map((a) => a.name);
+            const byName = Object.fromEntries(
+              release.assets.map((a) => [a.name, a.browser_download_url]),
+            );
+            // Note: /win/i also matches "darwin" — use win32/win64/windows only.
+            const windowsZip = pick(
+              names,
+              (f) => /\.zip$/i.test(f),
+              (f) => /(win32|win64|windows)/i.test(f),
+            );
+            const macZip = pick(
+              names,
+              (f) => /\.zip$/i.test(f),
+              (f) => /(mac|darwin)/i.test(f),
+            );
+            const linuxDeb = pick(names, (f) => /\.deb$/i.test(f));
+            const linuxRpm = pick(names, (f) => /\.rpm$/i.test(f));
+            const asset = (name) =>
+              name ? { name, url: byName[name] } : null;
+            const assets = {};
+            if (windowsZip) assets.windowsZip = asset(windowsZip);
+            if (macZip) assets.macZip = asset(macZip);
+            if (linuxDeb) assets.linuxDeb = asset(linuxDeb);
+            if (linuxRpm) assets.linuxRpm = asset(linuxRpm);
+            const tag = release.tag_name || 'dev';
+            payload = {
+              version: tag.replace(/^v/, ''),
+              tag,
+              releasedAt: release.published_at || new Date().toISOString(),
+              commit: release.target_commitish || process.env.GITHUB_SHA || null,
+              assets,
+            };
+          } else {
+            payload = {
+              version: 'dev',
+              tag: 'dev',
+              releasedAt: new Date().toISOString(),
+              commit: process.env.GITHUB_SHA || null,
+              assets: {},
+            };
+          }
+
+          fs.writeFileSync(
+            'public/downloads/latest.json',
+            JSON.stringify(payload, null, 2) + '\n',
+          );
+          console.log(JSON.stringify(payload, null, 2));
+          NODE
+          ls -lah public public/downloads
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4
