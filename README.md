@@ -1,5 +1,9 @@
-# NEM — public site
+# NEM — public landing & downloads
 
-Public landing (GitHub Pages) and **release binaries** for NEM.
+Public **GitHub Pages** landing and **Release installers** for NEM.
 
-Application source and CI live in a separate private repository. This repo only hosts the website and downloadable builds.
+- Application **source code is not published** here (private repository).
+- Releases contain packaged binaries only (`.zip` / `.deb` / `.rpm`).
+- The `website/` folder is the marketing landing page for Pages, not the app.
+
+Landing: https://kivanovuglyswans-create.github.io/not-easy-money-site/
